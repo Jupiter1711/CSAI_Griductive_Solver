@@ -142,14 +142,14 @@
     \section{Thiết kế hệ thống}
 
     \subsection{Kiến trúc mã nguồn}
-Mã nguồn nằm trong gói \texttt{griductive/} và tách hai vai trò theo yêu cầu của đề (Hình~\ref{fig:architecture}). \texttt{GridGameEngine} giữ toàn bộ màn chơi, gồm đáp án và manh mối của các thẻ úp, và chỉ nhận màn đã qua bộ kiểm định. Tác tử chỉ nhận \texttt{PublicState}, gồm bàn chơi, các phán quyết đã xác nhận và manh mối của thẻ đang mở, rồi dựng $KB_t$ từ đó.
+Toàn bộ mã nguồn, bộ màn chơi và kiểm thử được lưu tại \url{https://github.com/Jupiter1711/CSAI_Griductive_Solver}. Mã nguồn nằm trong gói \texttt{griductive/} và tách hai vai trò theo yêu cầu của đề (Hình~\ref{fig:architecture}). \texttt{GridGameEngine} giữ toàn bộ màn chơi, gồm đáp án và manh mối của các thẻ úp, và chỉ nhận màn đã qua bộ kiểm định. Tác tử chỉ nhận \texttt{PublicState}, gồm bàn chơi, các phán quyết đã xác nhận và manh mối của thẻ đang mở, rồi dựng $KB_t$ từ đó.
 
 Khi nhận một phán quyết, engine phân loại ô được chọn trên chính $KB_t$ công khai. Engine trả về \texttt{NOT\_PROVABLE} nếu cả hai trạng thái còn khả dĩ, và \texttt{CONTRADICTED} nếu trạng thái ngược lại là hệ quả logic. Nếu phán quyết là hệ quả logic, engine đối chiếu với đáp án rồi công bố trạng thái và manh mối của ô trong cùng một lần cập nhật. Phán quyết bị từ chối không làm thay đổi bàn chơi; \texttt{Restart} phục hồi các ô mở ban đầu.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}
-\node[box] (ui) at (0,0) {GUI / Runner};
+\node[box] (ui) at (0,0) {GUI / \texttt{GriductiveRunner}};
 \node[box] (eng) at (8.6,0) {\textbf{Game Engine}\\ \footnotesize giữ đáp án và manh mối thẻ úp};
 \node[box] (agent) at (0,-4.4) {\textbf{Logic Agent}};
 \node[box] (enc) at (4.3,-4.4) {CNF Encoder};
@@ -165,7 +165,7 @@ Khi nhận một phán quyết, engine phân loại ô được chọn trên ch�
 \node[draw, dashed, rounded corners, inner sep=5mm, fit=(agent)(enc)(sat)(lowest)] (pub) {};
 \node[lbl, anchor=south east] at (pub.north east) {chỉ dùng thông tin công khai};
 \end{tikzpicture}
-\caption{Tách vai trò: chỉ Game Engine giữ dữ liệu bí mật; tác tử, bộ mã hóa và bộ giải SAT chỉ làm việc trên \texttt{PublicState}.}
+\caption{Tách vai trò: chỉ Game Engine giữ dữ liệu bí mật; tác tử, bộ mã hóa và bộ giải SAT chỉ làm việc trên \texttt{PublicState}. \texttt{GriductiveRunner} là vòng lặp suy diễn (Mục~\ref{sec:deduction_loop}), được GUI gọi khi bấm Hint hoặc Auto solve.}
 \label{fig:architecture}
 \end{figure}
 
@@ -195,7 +195,7 @@ Mỗi màn là một file JSON gồm sáu khóa: \texttt{id}, \texttt{size}, \te
 
 Thư mục \texttt{puzzles/} gồm mười màn theo chủ đề Dragon Ball: ba màn cho mỗi kích thước $3\times3$, $4\times4$, $5\times5$, và màn \texttt{4x4-04} dành cho hai manh mối mở rộng. Mọi màn đều đọc được, có đáp án thỏa mọi manh mối, có nghiệm duy nhất và được tác tử giải trọn mà không phải đoán. Ở màn \texttt{4x4-04}, nếu loại riêng các manh mối \texttt{PARITY}, hoặc riêng các manh mối \texttt{INTERSECTION}, khỏi $KB_t$ thì tác tử đều bế tắc; như vậy cả hai loại manh mối mở rộng đều cần thiết để giải màn này.
 
-\subsection{Bộ đánh giá ngữ nghĩa trực tiếp (Direct Semantic Evaluator)}
+\subsection{Bộ đánh giá ngữ nghĩa trực tiếp}
     \texttt{DirectClueEvaluator} nhận một manh mối, thông tin bàn chơi và một phép gán trạng thái đầy đủ. Hàm kiểm tra kích thước, tọa độ, kiểu trạng thái và tham số liên quan, sau đó đánh giá trực tiếp bằng phép so sánh hoặc đếm. Đầu vào không hợp lệ gây lỗi \texttt{ValueError}. Kết quả Boolean cho biết phép gán có thỏa mãn manh mối hay không.
 
     \begin{itemize}
@@ -206,7 +206,7 @@ Thư mục \texttt{puzzles/} gồm mười màn theo chủ đề Dragon Ball: ba
 
     Bộ đánh giá chạy độc lập với bộ mã hóa và bộ giải SAT. Kiểm thử đối chiếu duyệt cả 16 phép gán trên bàn $2 \times 2$ cho mỗi trường hợp manh mối được chọn. Với từng phép gán, kiểm thử cố định các biến chính trong CNF và kiểm tra có tồn tại giá trị cho các biến phụ để thỏa mãn CNF hay không. Kết quả này phải trùng với kết quả đánh giá trực tiếp. Các trường hợp được chọn bao gồm hai mẫu mở rộng và trường hợp giao vùng rỗng.
 
-    \subsection{Giao diện đồ họa (GUI)}
+    \subsection{Giao diện đồ họa}
 Giao diện là ứng dụng desktop viết bằng Pygame~\cite{pygame}, khởi chạy bằng lệnh \texttt{python main.py}; ảnh nhân vật lấy từ Dragon Ball API~\cite{dragonball_api}. Lưới hiển thị nhãn hàng, cột, tên và nghề nghiệp của từng nhân vật; thẻ đã lật hiện thêm trạng thái và manh mối, còn thẻ úp không lộ thông tin nào. Người chơi chọn một thẻ rồi bấm \texttt{Innocent} hoặc \texttt{Criminal} (phím \texttt{I}/\texttt{C}). Nếu phán quyết được chấp nhận, thẻ lật lên và manh mối mới được thêm vào danh sách. Nếu bị từ chối, bàn chơi giữ nguyên và khung phản hồi phân biệt \texttt{NOT\_PROVABLE} với \texttt{CONTRADICTED} (Hình~\ref{fig:gui_reject}). Bấm vào một manh mối sẽ tô sáng các ô mà manh mối đó tham chiếu. Thanh điều khiển có bốn nút: \texttt{Load} chọn màn trong \texttt{puzzles/}, \texttt{Restart} đưa bàn về trạng thái ban đầu, \texttt{Hint} chỉ ra nhân vật chứng minh được tiếp theo cùng manh mối liên quan mà không đọc đáp án, và \texttt{Auto solve} cho tác tử giải từng bước. Khung \emph{Solver log} hiển thị số lượt gọi SAT, số lần chọn nhánh, lan truyền, quay lui, cùng số biến chính, biến phụ và số mệnh đề của $KB_t$. Giao diện chỉ đọc \texttt{PublicState} từ engine nên không thể làm lộ thẻ úp. Mọi lời gọi tới engine và tác tử đều chạy trên luồng nền để cửa sổ không bị treo.
 
 \begin{figure}[H]
@@ -298,7 +298,7 @@ Có tối đa $k$ tội phạm trong vùng $R$ ($k \in \mathbb{Z},\; 0 \le k \le
 \label{tab:core_clues}
 \end{table}
 
-\subsubsection{Các manh mối mở rộng (Clue Extensions)}
+\subsubsection{Các manh mối mở rộng}
 Bên cạnh 6 mẫu cốt lõi, nhóm đã thiết kế và hiện thực đầy đủ \textbf{2 mẫu manh mối mở rộng} khác biệt về cấu trúc lẫn phương pháp mã hóa, đồng bộ từ tầng mô hình (\texttt{griductive/models.py}), bộ đọc JSON (\texttt{griductive/puzzle\_io.py}), bộ đánh giá trực tiếp (\texttt{DirectClueEvaluator}), bộ mã hóa CNF (\texttt{BasicCNFEncoder}) đến hiển thị và tô sáng vùng trên giao diện (\texttt{griductive/gui/text.py}, \texttt{griductive/gui/highlight.py}), và đưa vào màn chơi thực nghiệm \texttt{4x4-04} ở Phần 5:
 
 \begin{enumerate}
@@ -336,7 +336,7 @@ Bên cạnh 6 mẫu cốt lõi, nhóm đã thiết kế và hiện thực đầy
     \end{itemize}
 \end{enumerate}
 
-    \subsection{Chuyển đổi tự động sang Dạng chuẩn Hội (CNF Encoding)}
+    \subsection{Chuyển đổi tự động sang Dạng chuẩn Hội}
 
 \subsubsection{Cơ chế xây dựng cơ sở tri thức \texorpdfstring{$KB_t$}{KB\_t}}
 Ở bước suy diễn $t$, phương thức \texttt{build\_kb(state)} của lớp \texttt{GriductiveLogicAgent} (trong \texttt{griductive/agent/inference.py}) chỉ tiếp nhận bản chụp công khai bất biến \texttt{PublicState(board, verdicts, clues)} từ engine, tuyệt đối không truy cập đáp án ẩn hay manh mối của các thẻ chưa lật. Tác tử chuyển toàn bộ thông tin công khai tại bước $t$ cho phương thức \texttt{encode} của \texttt{BasicCNFEncoder} để sinh tự động công thức CNF hoàn chỉnh:
@@ -428,7 +428,7 @@ Xét manh mối mở đầu \texttt{clue-B2} của màn \texttt{3x3-01}: \texttt
 \end{enumerate}
 Tổng hợp lại, riêng manh mối \texttt{clue-B2} tạo ra $5$ biến phụ và $16$ mệnh đề CNF. Khi ghép thêm phán quyết mở sẵn của thẻ \texttt{B2} là \texttt{CRIMINAL} thành mệnh đề đơn vị \texttt{(5,)}, $KB_0$ ban đầu của màn \texttt{3x3-01} có $9$ biến chính, $5$ biến phụ và $17$ mệnh đề; chỉ riêng lan truyền đơn vị từ \texttt{(5,)} qua \texttt{(-5, -11)}, \texttt{(11, -10)}, \texttt{(11, -4)} và \texttt{(10, -2)} đã lập tức suy ra $\neg C_4$ và $\neg C_2$, chứng minh được ngay \texttt{A2} và \texttt{B1} đều là \texttt{INNOCENT}.
 
-    \subsection{Bộ giải DPLL SAT Solver}
+    \subsection{Bộ giải SAT DPLL}
 \texttt{DPLLSolver} (\texttt{solver.py}) là bộ giải do nhóm tự cài đặt theo thủ tục DPLL~\cite{dpll1962}, không dùng thư viện SAT. Đầu vào gồm CNF (mỗi literal là số nguyên khác $0$, dấu dương nghĩa là \emph{Criminal}), bảng biến và một bộ giả thiết tạm thời. Đầu ra là \texttt{SAT} kèm giá trị cho mọi biến, kể cả biến phụ, hoặc \texttt{UNSAT}. Giả thiết chỉ có hiệu lực trong một lần gọi, nên tác tử kiểm tra được $KB_t \wedge C_i$ và $KB_t \wedge \neg C_i$ trên cùng một $KB_t$ mà không phải dựng lại.
 
 \subsubsection{Thuật toán}
@@ -499,9 +499,9 @@ Kết quả là \texttt{SAT} với $x_1 = \text{True}$, $x_2 = \text{False}$ và
 
 \texttt{tests/test\_solver.py} kiểm tra các trường hợp biên (CNF rỗng, mệnh đề rỗng, lan truyền dây chuyền, quay lui rồi đảo giá trị, giả thiết không rò sang lần gọi sau) và đối chiếu bộ giải với phép vét cạn trên 400 CNF sinh ngẫu nhiên.
 
-    \subsection{Tác tử suy diễn (Deductive Logic Agent) và Kiểm tra tính duy nhất}
+    \subsection{Tác tử suy diễn và Kiểm tra tính duy nhất}
 
-    \subsubsection{Phân loại hệ quả logic và Vòng lặp suy diễn}
+    \subsubsection{Phân loại hệ quả logic và Vòng lặp suy diễn}\label{sec:deduction_loop}
 Gọi $C_i$ là biến chính của ô $i$, nhận giá trị \texttt{True} nếu ô đó là \texttt{CRIMINAL} và \texttt{False} nếu là \texttt{INNOCENT}. Tại mỗi bước $t$, tác tử chỉ dùng các manh mối đang lộ và các phán quyết đã được chấp nhận để dựng $KB_t$ như Mục 4.1.1. Trước khi xét từng ô, tác tử giải $KB_t$ không kèm giả thiết:
 \begin{itemize}
     \item Nếu $KB_t$ \texttt{UNSAT}, các dữ kiện công khai đang mâu thuẫn. Tác tử trả trạng thái \texttt{INCONSISTENT}, không gán phân loại cho ô nào và không gửi phán quyết tới engine.
@@ -574,7 +574,7 @@ Kết quả là một \texttt{DeductionTrace} bất biến, gồm chuỗi \textt
 
 Nút \texttt{Hint} gọi cùng phép phân loại trên \texttt{PublicState} hiện tại nhưng không gọi \texttt{engine.submit}, nên không lật thẻ và không làm thay đổi ván chơi. Nếu có ô bị ép buộc, giao diện chọn ô đầu tiên không phải \texttt{UNKNOWN}, chọn manh mối công khai đầu tiên có vùng tham chiếu chứa ô đó, rồi chọn ô và tô sáng manh mối để người chơi xem xét. Manh mối được tô sáng chỉ là manh mối có liên quan đến ô, không đảm bảo rằng riêng manh mối đó đủ để chứng minh kết luận; chứng minh thực tế dựa trên toàn bộ $KB_t$. Nếu không có ô bị ép buộc, Hint hiển thị trạng thái tương ứng, chẳng hạn \texttt{STUCK} hoặc \texttt{INCONSISTENT}, thay vì đưa ra một phán quyết. Kết quả Hint cũng bị bỏ qua nếu trạng thái ván đã đổi trong lúc phân tích, tránh hiển thị gợi ý cũ.
 
-    \subsubsection{Kiểm tra tính duy nhất của lời giải (Uniqueness Check)}
+    \subsubsection{Kiểm tra tính duy nhất của lời giải}
 \label{sec:uniqueness}
 \texttt{SATPuzzleValidator} (\texttt{validation.py}) chạy khi engine nạp màn, trên \emph{toàn bộ} manh mối kể cả thẻ úp; kết quả không bao giờ được đưa cho tác tử. Gọi $F$ là CNF của toàn bộ manh mối. Đáp án lưu trong file không được thêm vào $F$, vì nếu thêm thì $F$ luôn chỉ còn một nghiệm. Sau khi giải $F$ được mô hình $M$, bộ kiểm định thêm \emph{mệnh đề chặn nghiệm} trên $N^2$ biến chính:
 \[
@@ -742,7 +742,7 @@ $\beta_M$ chỉ sai tại đúng cách xếp của $M$, nên $F \wedge \beta_M$ 
     \end{thebibliography}
 
     \appendix
-    \section{Phụ lục: Sử dụng công cụ Trí tuệ Nhân tạo Tạo sinh (Generative AI)}
+    \section{Phụ lục: Sử dụng công cụ Trí tuệ Nhân tạo Tạo sinh}
 % TODO: mỗi thành viên bổ sung công cụ AI đã dùng, mục đích và prompt tiêu biểu (ghi đúng thực tế).
 Nhóm sử dụng các mô hình ngôn ngữ lớn (LLM) như công cụ hỗ trợ. Bộ mã hóa CNF, bộ giải DPLL và tác tử suy diễn đều do nhóm tự xây dựng, không dùng thư viện SAT có sẵn. Mọi nội dung do AI gợi ý đều được nhóm kiểm tra lại bằng mã nguồn, kiểm thử tự động và kết quả chạy thực tế. Bảng~\ref{tab:genai} tóm tắt cách sử dụng.
 
