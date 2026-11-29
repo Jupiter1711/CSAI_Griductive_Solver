@@ -502,7 +502,77 @@ Kết quả là \texttt{SAT} với $x_1 = \text{True}$, $x_2 = \text{False}$ và
     \subsection{Tác tử suy diễn (Deductive Logic Agent) và Kiểm tra tính duy nhất}
 
     \subsubsection{Phân loại hệ quả logic và Vòng lặp suy diễn}
-    \textit{[Trình bày phương pháp chứng minh phản chứng để phân loại \texttt{CRIMINAL}, \texttt{INNOCENT}, \texttt{UNKNOWN}, \texttt{INCONSISTENT}; mô tả vòng lặp suy diễn cập nhật $KB_t$, xuất vết suy diễn (\emph{deduction trace}) và cơ chế hoạt động của nút \texttt{Hint}.]}
+Gọi $C_i$ là biến chính của ô $i$, nhận giá trị \texttt{True} nếu ô đó là \texttt{CRIMINAL} và \texttt{False} nếu là \texttt{INNOCENT}. Tại mỗi bước $t$, tác tử chỉ dùng các manh mối đang lộ và các phán quyết đã được chấp nhận để dựng $KB_t$ như Mục 4.1.1. Trước khi xét từng ô, tác tử giải $KB_t$ không kèm giả thiết:
+\begin{itemize}
+    \item Nếu $KB_t$ \texttt{UNSAT}, các dữ kiện công khai đang mâu thuẫn. Tác tử trả trạng thái \texttt{INCONSISTENT}, không gán phân loại cho ô nào và không gửi phán quyết tới engine.
+    \item Nếu $KB_t$ \texttt{SAT}, với từng ô chưa lật $i$, tác tử kiểm tra hai khả năng bằng hai lần gọi SAT độc lập, mỗi lần dùng cùng CNF nhưng thêm một giả thiết tạm thời:
+    \[
+        Q_i^{\mathrm{C}} = KB_t \land C_i,
+        \qquad
+        Q_i^{\mathrm{I}} = KB_t \land \neg C_i.
+    \]
+    Giả thiết không làm thay đổi $KB_t$ và không được giữ lại cho truy vấn kế tiếp. Đây là chứng minh phản chứng: nếu giả sử một trạng thái của ô làm hệ vô nghiệm, trạng thái đối nghịch là hệ quả tất yếu của $KB_t$.
+\end{itemize}
+Quy tắc phân loại cho một ô chưa lật được tóm tắt dưới đây:
+\begin{center}
+\begin{tabular}{c c c}
+\toprule
+$Q_i^{\mathrm{C}}$ & $Q_i^{\mathrm{I}}$ & Phân loại \\
+\midrule
+\texttt{SAT} & \texttt{UNSAT} & \texttt{CRIMINAL} \\
+\texttt{UNSAT} & \texttt{SAT} & \texttt{INNOCENT} \\
+\texttt{SAT} & \texttt{SAT} & \texttt{UNKNOWN} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Chẳng hạn, $Q_i^{\mathrm{I}}$ \texttt{UNSAT} nghĩa là giả sử $C_i=\texttt{False}$ dẫn đến mâu thuẫn với $KB_t$, do đó ô buộc phải là \texttt{CRIMINAL}. Trường hợp cả hai truy vấn đều \texttt{SAT} được phân loại \texttt{UNKNOWN}: cả hai trạng thái vẫn phù hợp với dữ kiện hiện có nên tác tử không được đoán. Khi $KB_t$ đã \texttt{SAT}, không thể có cả hai truy vấn đều \texttt{UNSAT}, vì $C_i$ và $\neg C_i$ bao phủ mọi giá trị của biến. Nếu không còn ô chưa lật, kết quả là \texttt{SOLVED}; nếu còn ô nhưng tất cả đều \texttt{UNKNOWN}, trạng thái lượt chạy là \texttt{STUCK}; nếu có ít nhất một ô bị ép buộc, lượt chạy là \texttt{RUNNING}. Với $m$ ô chưa lật, một lượt phân loại thực hiện tối đa $1+2m$ truy vấn SAT: một truy vấn kiểm tra nhất quán nền và hai truy vấn cho mỗi ô. Mỗi truy vấn cùng giả thiết và thống kê của bộ giải được lưu trong kết quả phân tích.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}
+\node[box, text width=3.0cm] (state) at (0,0) {\texttt{PublicState} hiện tại};
+\node[box, text width=5.0cm] (analysis) at (0,-1.6) {Dựng $KB_t$; kiểm tra SAT; với mỗi ô chưa lật, thử $KB_t \land C_i$ và $KB_t \land \neg C_i$};
+\node[decision] (sat) at (0,-3.7) {$KB_t$\\SAT?};
+\node[terminal] (inconsistent) at (4.8,-3.7) {\texttt{INCONSISTENT}};
+\node[box, text width=4.8cm] (classified) at (0,-5.6) {Phân loại từng ô:\\\texttt{CRIMINAL}, \texttt{INNOCENT} hoặc \texttt{UNKNOWN}};
+\node[box, text width=4.0cm] (runner) at (-3.7,-7.6) {Runner / \texttt{Auto solve}};
+\node[box, text width=4.4cm] (hint) at (4.0,-7.6) {\texttt{Hint}: hiển thị ô bị ép buộc và manh mối liên quan; nếu không có thì báo trạng thái; không gửi phán quyết};
+\node[decision] (forced) at (-3.7,-9.5) {Có ô\\bị ép buộc?};
+\node[terminal, text width=3.2cm] (terminal) at (-7.5,-9.5) {\texttt{SOLVED} hoặc \texttt{STUCK}};
+\node[box, text width=4.0cm] (submit) at (-3.7,-11.5) {Gửi phán quyết đầu tiên theo \emph{row-major}};
+\node[box, text width=4.2cm] (update) at (-3.7,-13.3) {Engine chấp nhận, lật thẻ và trả trạng thái mới để dựng $KB_{t+1}$};
+\node[box, text width=4.8cm] (trace) at (4.0,-11.5) {\texttt{DeductionTrace}: phân tích, truy vấn SAT và thống kê, phán quyết/kết quả gửi, trạng thái và kết quả mỗi bước};
+
+\draw[arr] (state) -- (analysis);
+\draw[arr] (analysis) -- (sat);
+\draw[arr] (sat) -- node[lbl, right] {có} (classified);
+\draw[arr] (sat.east) -- node[lbl, above] {không} (inconsistent.west);
+\draw[arr] (classified) -- (runner);
+\draw[arr] (classified) -- (hint);
+\draw[arr] (runner) -- (forced);
+\draw[arr] (forced) -- node[lbl, above] {không} (terminal);
+\draw[arr] (forced) -- node[lbl, right] {có} (submit);
+\draw[arr] (submit) -- (update);
+\draw[arr, dashed] (submit.east) -- (trace.west);
+\draw[arr, dashed] (inconsistent.east) -- ++(2.7,0) |- (trace.east);
+\draw[arr] (update.west) -- ++(-3.7,0) |- node[lbl, left, pos=0.25] {bước kế tiếp} (state.west);
+\end{tikzpicture}%
+}
+\caption{Phân loại hệ quả, vòng lặp suy diễn và nhánh gợi ý.}
+\label{fig:inference-loop}
+\end{figure}
+
+Lớp \texttt{GriductiveRunner} tổ chức quá trình suy diễn lặp, không bao giờ tự đoán:
+\begin{enumerate}
+    \item Đọc \texttt{PublicState} hiện tại từ engine, ghi nhận các mã manh mối đang hoạt động và dựng, phân loại $KB_t$.
+    \item Nếu trạng thái phân tích là \texttt{INCONSISTENT}, \texttt{STUCK} hoặc \texttt{SOLVED}, kết thúc mà không gửi phán quyết. Nếu còn suy diễn được, chọn ô đầu tiên theo thứ tự \emph{row-major} có phân loại \texttt{CRIMINAL} hoặc \texttt{INNOCENT}; các ô \texttt{UNKNOWN} được bỏ qua.
+    \item Gửi phán quyết đã được chứng minh cho engine. Khi được chấp nhận, engine trả trạng thái công khai mới, gồm phán quyết vừa thêm và manh mối của thẻ vừa lật (nếu có). Trạng thái mới này tạo thành cơ sở cho lượt tiếp theo: tác tử dựng lại $KB_{t+1}$ từ đầu với toàn bộ manh mối và phán quyết hiện có, thay vì sửa hoặc tái sử dụng các giả thiết tạm thời của $KB_t$.
+    \item Lặp cho đến khi mọi ô được lật (\texttt{SOLVED}), không còn ô nào bị ép buộc (\texttt{STUCK}), hoặc cơ sở tri thức không nhất quán (\texttt{INCONSISTENT}). Phán quyết bị engine từ chối ngoài dự kiến được báo lỗi thay vì lặp vô hạn.
+\end{enumerate}
+Kết quả là một \texttt{DeductionTrace} bất biến, gồm chuỗi \texttt{DeductionStep} đánh số từ $1$, trạng thái cuối và trạng thái kết thúc. Mỗi bước lưu các mã manh mối đang hoạt động, kết quả phân loại cùng CNF và các truy vấn SAT (kèm thống kê), phán quyết và kết quả gửi nếu có, trạng thái công khai sau bước đó, cùng trạng thái lượt chạy. Vì vậy trace cho phép lần lại cả dữ kiện đầu vào lẫn căn cứ SAT của từng lựa chọn; bước kết thúc không có phán quyết vẫn được ghi nhận.
+
+Nút \texttt{Hint} gọi cùng phép phân loại trên \texttt{PublicState} hiện tại nhưng không gọi \texttt{engine.submit}, nên không lật thẻ và không làm thay đổi ván chơi. Nếu có ô bị ép buộc, giao diện chọn ô đầu tiên không phải \texttt{UNKNOWN}, chọn manh mối công khai đầu tiên có vùng tham chiếu chứa ô đó, rồi chọn ô và tô sáng manh mối để người chơi xem xét. Manh mối được tô sáng chỉ là manh mối có liên quan đến ô, không đảm bảo rằng riêng manh mối đó đủ để chứng minh kết luận; chứng minh thực tế dựa trên toàn bộ $KB_t$. Nếu không có ô bị ép buộc, Hint hiển thị trạng thái tương ứng, chẳng hạn \texttt{STUCK} hoặc \texttt{INCONSISTENT}, thay vì đưa ra một phán quyết. Kết quả Hint cũng bị bỏ qua nếu trạng thái ván đã đổi trong lúc phân tích, tránh hiển thị gợi ý cũ.
 
     \subsubsection{Kiểm tra tính duy nhất của lời giải (Uniqueness Check)}
 \label{sec:uniqueness}
